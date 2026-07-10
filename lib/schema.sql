@@ -241,3 +241,239 @@ CREATE POLICY "select_own" ON appliance_tasks FOR SELECT USING (auth.uid() = use
 CREATE POLICY "insert_own" ON appliance_tasks FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "update_own" ON appliance_tasks FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "delete_own" ON appliance_tasks FOR DELETE USING (auth.uid() = user_id);
+
+-- Bill Payments (payment history per recurring bill)
+CREATE TABLE bill_payments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  bill_id UUID REFERENCES recurring_bills(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  paid_date DATE NOT NULL,
+  amount_paid NUMERIC(10,2) NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('Paid', 'Late', 'Missed')),
+  receipt_photo_url TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE bill_payments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "select_own" ON bill_payments FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON bill_payments FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON bill_payments FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON bill_payments FOR DELETE USING (auth.uid() = user_id);
+
+-- ── Vehicle Supplementary Tables ──────────────────────────────────────────────
+-- Run migration_vehicles.sql to apply new columns to an existing vehicles table.
+
+CREATE TABLE vehicle_insurance (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  provider TEXT,
+  policy_number TEXT,
+  coverage_type TEXT,
+  monthly_cost NUMERIC(10,2),
+  annual_cost NUMERIC(10,2),
+  deductible NUMERIC(10,2),
+  renewal_date DATE,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_insurance ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_insurance FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_insurance FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_insurance FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_insurance FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_loans (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  lender TEXT,
+  loan_amount NUMERIC(10,2),
+  apr NUMERIC(5,2),
+  term_months INTEGER,
+  monthly_payment NUMERIC(10,2),
+  remaining_balance NUMERIC(10,2),
+  payoff_date DATE,
+  account_number TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_loans ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_loans FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_loans FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_loans FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_loans FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_registrations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  state TEXT,
+  plate_number TEXT,
+  expiry_date DATE,
+  fee NUMERIC(10,2),
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_registrations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_registrations FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_registrations FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_registrations FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_registrations FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_tax (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  jurisdiction TEXT,
+  amount_due NUMERIC(10,2),
+  due_date DATE,
+  status TEXT DEFAULT 'pending',
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_tax ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_tax FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_tax FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_tax FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_tax FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_fuel_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  fill_date DATE NOT NULL,
+  gallons NUMERIC(8,3),
+  cost NUMERIC(10,2),
+  odometer INTEGER,
+  mpg NUMERIC(6,2),
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_fuel_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_fuel_logs FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_fuel_logs FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_fuel_logs FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_fuel_logs FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_service_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  service_name TEXT NOT NULL,
+  service_date DATE NOT NULL,
+  shop TEXT,
+  odometer INTEGER,
+  cost NUMERIC(10,2),
+  interval_type TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_service_logs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_service_logs FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_service_logs FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_service_logs FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_service_logs FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_service_intervals (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  interval_miles INTEGER,
+  interval_months INTEGER,
+  last_service_date DATE,
+  last_service_odometer INTEGER,
+  next_due_date DATE,
+  next_due_odometer INTEGER,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_service_intervals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_service_intervals FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_service_intervals FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_service_intervals FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_service_intervals FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_repairs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  repair_type TEXT DEFAULT 'Repair',
+  repair_date DATE,
+  shop TEXT,
+  odometer INTEGER,
+  cost NUMERIC(10,2),
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_repairs ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_repairs FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_repairs FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_repairs FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_repairs FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_inspections (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  inspection_type TEXT,
+  inspection_date DATE,
+  result TEXT DEFAULT 'Pass',
+  station TEXT,
+  sticker_expiry DATE,
+  fee NUMERIC(10,2),
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_inspections ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_inspections FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_inspections FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_inspections FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_inspections FOR DELETE USING (auth.uid() = user_id);
+
+CREATE TABLE vehicle_emergency_contacts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  vehicle_id UUID REFERENCES vehicles(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  property_id UUID REFERENCES properties(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT,
+  role TEXT,
+  sort_order INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vehicle_emergency_contacts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "select_own" ON vehicle_emergency_contacts FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON vehicle_emergency_contacts FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON vehicle_emergency_contacts FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON vehicle_emergency_contacts FOR DELETE USING (auth.uid() = user_id);

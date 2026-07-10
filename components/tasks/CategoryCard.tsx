@@ -10,9 +10,10 @@ type Props = {
   onLongPress?: () => void;
   totalSpend?: number;
   buttonColor: string;
+  compact?: boolean;
 };
 
-export function CategoryCard({ category, tasks, onViewPress, onLongPress, totalSpend, buttonColor }: Props) {
+export function CategoryCard({ category, tasks, onViewPress, onLongPress, totalSpend, buttonColor, compact }: Props) {
   const dueCount = tasks.filter(t => t.status === 'overdue' || t.status === 'due_soon').length;
   const catColor = category.color ?? Colors.primary;
 
@@ -30,46 +31,46 @@ export function CategoryCard({ category, tasks, onViewPress, onLongPress, totalS
     }}>
       {/* Title area with light category-tinted shade */}
       <View style={{
-        flexDirection: 'row', alignItems: 'center', gap: 8,
-        paddingHorizontal: 14, paddingVertical: 10,
+        flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8,
+        paddingHorizontal: compact ? 10 : 14, paddingVertical: compact ? 8 : 10,
         backgroundColor: catColor + '14',
       }}>
         <View style={{
-          width: 30, height: 30, borderRadius: 8,
+          width: compact ? 24 : 30, height: compact ? 24 : 30, borderRadius: compact ? 6 : 8,
           backgroundColor: catColor + '28',
           alignItems: 'center', justifyContent: 'center',
           flexShrink: 0,
         }}>
-          <Ionicons name={category.icon as any} size={16} color={catColor} />
+          <Ionicons name={category.icon as any} size={compact ? 13 : 16} color={catColor} />
         </View>
         <Text
-          style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary, flex: 1, lineHeight: 17 }}
+          style={{ fontSize: compact ? 11 : 13, fontWeight: '700', color: Colors.textPrimary, flex: 1, lineHeight: compact ? 14 : 17 }}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.8}
+          minimumFontScale={0.7}
         >
           {category.name}
         </Text>
       </View>
 
       {/* Card body */}
-      <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 }}>
+      <View style={{ paddingHorizontal: compact ? 10 : 14, paddingTop: compact ? 8 : 10, paddingBottom: compact ? 10 : 14 }}>
         {/* Task count — centered */}
-        <Text style={{ fontSize: 11, color: Colors.textMuted, textAlign: 'center', marginBottom: 8 }}>
+        <Text style={{ fontSize: compact ? 10 : 11, color: Colors.textMuted, textAlign: 'center', marginBottom: compact ? 4 : 8 }}>
           {tasks.length} task{tasks.length !== 1 ? 's' : ''} · {dueCount} due
         </Text>
 
         {/* YTD spend — centered */}
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: 12, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 24, fontWeight: '900', color: Colors.textPrimary, letterSpacing: -0.5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2, marginBottom: compact ? 8 : 12, justifyContent: 'center' }}>
+          <Text style={{ fontSize: compact ? 18 : 24, fontWeight: '900', color: Colors.textPrimary, letterSpacing: -0.5 }}>
             ${(totalSpend ?? 0).toLocaleString()}
           </Text>
-          <Text style={{ fontSize: 10, color: Colors.textMuted, fontWeight: '600' }}>YTD</Text>
+          <Text style={{ fontSize: compact ? 9 : 10, color: Colors.textMuted, fontWeight: '600' }}>YTD</Text>
         </View>
 
         {/* View button */}
-        <View style={{ backgroundColor: Colors.accentBlueBg, borderRadius: 8, paddingVertical: 8, alignItems: 'center' }}>
-          <Text style={{ fontSize: 12, color: Colors.accent, fontWeight: '700' }}>View →</Text>
+        <View style={{ backgroundColor: Colors.accentBlueBg, borderRadius: 8, paddingVertical: compact ? 6 : 8, alignItems: 'center' }}>
+          <Text style={{ fontSize: compact ? 11 : 12, color: Colors.accent, fontWeight: '700' }}>View →</Text>
         </View>
       </View>
     </TouchableOpacity>

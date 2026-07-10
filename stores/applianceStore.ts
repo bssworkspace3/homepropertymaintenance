@@ -25,6 +25,7 @@ export type Appliance = {
   manufacturer?: string;
   purchaseDate?: string;
   purchasePrice?: number;
+  expectedLifeYears?: number;
   location?: string;
   warrantyExpiry?: string;
   warrantyDocumentUrl?: string;
@@ -211,6 +212,7 @@ export const useApplianceStore = create<ApplianceStore>((set) => ({
         manufacturer: a.manufacturer,
         purchase_date: a.purchaseDate,
         purchase_price: a.purchasePrice,
+        expected_life_years: a.expectedLifeYears ?? null,
         location: a.location,
         warranty_expiry: a.warrantyExpiry,
         warranty_document_url: a.warrantyDocumentUrl,
@@ -234,6 +236,7 @@ export const useApplianceStore = create<ApplianceStore>((set) => ({
     if (updates.manufacturer !== undefined) dbUpdates.manufacturer = updates.manufacturer;
     if (updates.purchaseDate !== undefined) dbUpdates.purchase_date = updates.purchaseDate;
     if (updates.purchasePrice !== undefined) dbUpdates.purchase_price = updates.purchasePrice;
+    if (updates.expectedLifeYears !== undefined) dbUpdates.expected_life_years = updates.expectedLifeYears;
     if (updates.location !== undefined) dbUpdates.location = updates.location;
     if (updates.warrantyExpiry !== undefined) dbUpdates.warranty_expiry = updates.warrantyExpiry;
     if (updates.notes !== undefined) dbUpdates.notes = updates.notes;

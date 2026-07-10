@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Platform, Image } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { Colors } from '../../constants';
+import { usePropertyStore } from '../../stores';
+import { setupNewProperty } from '../../lib/propertySetup';
+import { supabase } from '../../lib/supabase';
+import ScreenHeader from '../../components/common/ScreenHeader';
+
+const PROPERTY_TYPES = [
+  { value: 'primary', label: 'Primary Residence', icon: 'home-outline' },
+  { value: 'rental', label: 'Rental Property', icon: 'key-outline' },
+  { value: 'vacation', label: 'Vacation Home', icon: 'sunny-outline' },
+  { value: 'commercial', label: 'Commercial', icon: 'business-outline' },
+  { value: 'other', label: 'Other', icon: 'ellipsis-horizontal-outline' },
+];
+
+const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
+  'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
+  'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY',
+];
+
+export default function AddPropertyScreen() {
+  const router = useRouter();
+  const { addProperty, selectProperty } = usePropertyStore();
+
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [zipCode, setZipCode] = useState('');
+  const [propertyType, setPropertyType] = useState('primary');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [showStatePicker, setShowStatePicker] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handlePickPhoto = async (source: 'camera' | 'library') => {
+    const permission = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return;
+    const result = source === 'camera' ? await ImagePicker.launchCameraAsync({ base64: true, quality: 0.8 }) : await ImagePicker.launchImageLibraryAsync({ base64: true, quality: 0.8 });
+    if (!result.canceled && result.assets[0]) { setPhotoUri(result.assets[0].uri); setPhotoBase64(result.assets[0].base64 ?? null); }
+  };
+
+  const handlePhotoPress = () => {
+    if (Platform.OS === 'web') { handlePickPhoto('library'); return; }
+    Alert.alert('Property Photo', 'Choose source', [
+      { text: 'Camera', onPress: () => handlePickPhoto('camera') },
+      { text: 'Photo Library', onPress: () => handlePickPhoto('library') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleSave = async () => {
+    if (!name.trim()) { setError('Property name is required'); return; }
+    if (!address.trim()) { setError('Address is required'); return; }
+    setLoading(true); setError('');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      let photoUrl: string | undefined;
+      if (photoBase64) {
+        const fileName = `${session.user.id}/${Date.now()}.jpg`;
+        const byteArray = Uint8Array.from(atob(photoBase64), c => c.charCodeAt(0));
+        const { data: uploadData } = await supabase.storage.from('property-photos').upload(fileName, byteArray, { contentType: 'image/jpeg', upsert: true });
+        if (uploadData) {
+          const { data: { publicUrl } } = supabase.storage.from('property-photos').getPublicUrl(fileName);
+          photoUrl = publicUrl;
+        }
+      }
+
+      const newProperty = await addProperty({ name: name.trim(), address: address.trim(), city: city.trim() || undefined, state: state || undefined, zipCode: zipCode.trim() || undefined, type: propertyType, photoUrl });
+      if (!newProperty) { setError('Failed to create property'); return; }
+
+      await setupNewProperty(newProperty.id, session.user.id);
+      await selectProperty(newProperty.id);
+      router.back();
+    } catch {
+      setError('Failed to save property. Please try again.');
+    } finally { setLoading(false); }
+  };
+
+  const fieldStyle = (val: string) => ({ borderWidth: 1, borderColor: val.trim() ? Colors.success : Colors.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14 as const, color: Colors.textPrimary, backgroundColor: val.trim() ? '#F0FDF4' : Colors.background, marginBottom: 14 });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+      <ScreenHeader title="Add New Property" onBack={() => router.back()}
+        rightElement={
+          <TouchableOpacity onPress={handleSave} disabled={loading} style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8, backgroundColor: Colors.primary, opacity: loading ? 0.7 : 1, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {loading && <ActivityIndicator size="small" color="white" />}
+            <Text style={{ fontSize: 13, color: 'white', fontWeight: '700' }}>{loading ? 'Saving...' : 'Save Property'}</Text>
+          </TouchableOpacity>
+        }
+      />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+        {error ? (
+          <View style={{ backgroundColor: '#FEF2F2', borderRadius: 8, padding: 10, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="alert-circle-outline" size={16} color={Colors.danger} />
+            <Text style={{ fontSize: 13, color: Colors.danger, flex: 1 }}>{error}</Text>
+          </View>
+        ) : null}
+
+        <Text style={lbl}>Property Photo</Text>
+        <TouchableOpacity onPress={handlePhotoPress} style={{ height: 160, borderRadius: 10, borderWidth: 1.5, borderColor: photoUri ? Colors.success : Colors.border, borderStyle: photoUri ? 'solid' : 'dashed', backgroundColor: photoUri ? '#F0FDF4' : Colors.background, alignItems: 'center', justifyContent: 'center', marginBottom: 16, overflow: 'hidden' }}>
+          {photoUri ? <Image source={{ uri: photoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : (
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <Ionicons name="home-outline" size={36} color={Colors.textMuted} />
+              <Text style={{ fontSize: 13, color: Colors.textMuted }}>Tap to upload property photo</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        <Text style={lbl}>Property Type *</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          {PROPERTY_TYPES.map(type => (
+            <TouchableOpacity key={type.value} onPress={() => setPropertyType(type.value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: propertyType === type.value ? Colors.primary : Colors.border, backgroundColor: propertyType === type.value ? Colors.primaryLight : Colors.card }}>
+              <Ionicons name={type.icon as any} size={14} color={propertyType === type.value ? Colors.primary : Colors.textSecondary} />
+              <Text style={{ fontSize: 13, color: propertyType === type.value ? Colors.primary : Colors.textSecondary, fontWeight: propertyType === type.value ? '600' : '400' }}>{type.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={lbl}>Property Name *</Text>
+        <TextInput value={name} onChangeText={setName} placeholder="e.g. Broadlands Rental" placeholderTextColor={Colors.textMuted} style={fieldStyle(name)} />
+
+        <Text style={lbl}>Street Address *</Text>
+        <TextInput value={address} onChangeText={setAddress} placeholder="e.g. 123 Main St" placeholderTextColor={Colors.textMuted} style={fieldStyle(address)} />
+
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 2 }}>
+            <Text style={lbl}>City</Text>
+            <TextInput value={city} onChangeText={setCity} placeholder="e.g. Broadlands" placeholderTextColor={Colors.textMuted} style={fieldStyle(city)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={lbl}>State</Text>
+            <TouchableOpacity onPress={() => setShowStatePicker(!showStatePicker)} style={{ ...fieldStyle(state), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 14, color: state ? Colors.textPrimary : Colors.textMuted }}>{state || 'State'}</Text>
+              <Ionicons name="chevron-down-outline" size={14} color={Colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {showStatePicker && (
+          <View style={{ borderWidth: 1, borderColor: Colors.border, borderRadius: 8, marginBottom: 14, backgroundColor: Colors.card, maxHeight: 200 }}>
+            <ScrollView nestedScrollEnabled>
+              {US_STATES.map(s => (
+                <TouchableOpacity key={s} onPress={() => { setState(s); setShowStatePicker(false); }} style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: Colors.border, backgroundColor: state === s ? Colors.primaryLight : Colors.card }}>
+                  <Text style={{ fontSize: 14, color: state === s ? Colors.primary : Colors.textPrimary, fontWeight: state === s ? '600' : '400' }}>{s}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        <Text style={lbl}>ZIP Code</Text>
+        <TextInput value={zipCode} onChangeText={setZipCode} placeholder="e.g. 20148" placeholderTextColor={Colors.textMuted} keyboardType="number-pad" style={fieldStyle(zipCode)} />
+
+        <View style={{ backgroundColor: Colors.primaryLight, borderRadius: 8, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+          <Ionicons name="information-circle-outline" size={16} color={Colors.primary} />
+          <Text style={{ fontSize: 12, color: Colors.primary, flex: 1, lineHeight: 18 }}>Default categories (HVAC, Appliances, Lawn/Garden, Security, Plumbing) and appliance subcategories will be auto-created for this property.</Text>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const lbl = { fontSize: 13, fontWeight: '600' as const, color: Colors.textSecondary, marginBottom: 6, marginTop: 4 };

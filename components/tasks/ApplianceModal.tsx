@@ -5,13 +5,15 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../constants';
+import { Colors, SubcategoryColors } from '../../constants';
+import CardRow from '../CardRow';
 import {
   useApplianceStore,
   useCategoryStore,
   usePropertyStore,
   useRepairStore,
   useRepairPhotosStore,
+  useAssetStore,
 } from '../../stores';
 import { supabase } from '../../lib/supabase';
 import AddApplianceModal from './AddApplianceModal';
@@ -19,48 +21,6 @@ import ScanPhotoModal, { type ScanExtractedFields } from './ScanPhotoModal';
 import AddRepairModal from '../finance/AddRepairModal';
 import RepairDetailModal from '../finance/RepairDetailModal';
 
-const SUBCATEGORY_COLORS: Record<string, string> = {
-  // Appliances
-  Refrigerator: '#3B82F6', Oven: '#EF4444', Microwave: '#8B5CF6',
-  Washer: '#06B6D4', Dryer: '#F97316', Dishwasher: '#10B981',
-  Cooktop: '#EF4444', Chimney: '#6B7280', 'Wine Cooler': '#7C3AED', 'Ice Maker': '#0EA5E9',
-  // HVAC
-  'Central Air Conditioner': '#0EA5E9', Furnace: '#F97316', 'Heat Pump': '#8B5CF6',
-  'Air Purifier': '#10B981', Thermostat: '#6366F1',
-  // Lawn / Garden
-  'Lawn Mower': '#16A34A', 'Lawn Trimmer': '#22C55E', 'Sprinkler System': '#0EA5E9',
-  'Garden Tools': '#A16207', 'Outdoor Furniture': '#78716C',
-  // Plumbing
-  'Water Heaters': '#EF4444', Faucets: '#0891B2', Toilets: '#0891B2',
-  Sinks: '#0891B2', 'Garbage Disposals': '#6B7280', 'Pipes & Drains': '#0891B2', 'Sump Pumps': '#0369A1',
-  // Electrical
-  'Electrical Panel': '#F59E0B', 'Outlets & Switches': '#D97706', Lighting: '#F59E0B',
-  'Circuit Breakers': '#EF4444', 'Ceiling Fans': '#0EA5E9', 'Smoke Detectors': '#EF4444', 'Surge Protectors': '#7C3AED',
-  // Security / Camera
-  Cameras: '#7C3AED', 'Doorbell Cameras': '#8B5CF6', 'Security System': '#7C3AED',
-  'Smart Locks': '#7C3AED', 'Motion Sensors': '#7C3AED', 'Keypad / Control Panel': '#6366F1', 'Window Sensors': '#7C3AED',
-  // Pool / Spa
-  'Pool Pump': '#0369A1', 'Pool Filter': '#0369A1', Heater: '#EF4444',
-  Chlorinator: '#16A34A', 'Pool Lights': '#F59E0B', Spa: '#7C3AED', 'Pool Cleaner': '#0369A1',
-  // Garage
-  'Garage Door Opener': '#F97316', 'Garage Door': '#F97316', 'Springs & Cables': '#6B7280',
-  'Sensors & Remotes': '#6B7280', 'Storage Systems': '#475569', 'Flooring': '#92400E',
-  // Interior / Exterior
-  Doors: '#B45309', Windows: '#0EA5E9', 'Walls & Ceilings': '#B45309',
-  Paint: '#7C3AED', 'Decks & Patios': '#16A34A', Fences: '#475569',
-  // Cleaning
-  'Vacuum Cleaners': '#0D9488', 'Carpet Cleaners': '#0D9488', 'Pressure Washers': '#0369A1',
-  'Air Purifiers': '#10B981', 'Robot Cleaners': '#6366F1', 'Brooms & Mops': '#6B7280', 'Other Cleaning Tools': '#6B7280',
-  // Miscellaneous
-  Ladders: '#6B7280', 'Toolbox / Tools': '#D97706', Generators: '#EF4444',
-  Workbenches: '#92400E', Shelving: '#475569', 'Safety Equipment': '#EF4444', 'Other Items': '#6B7280',
-  // Pest Control
-  Indoor: '#6366F1', Outdoor: '#16A34A', Structural: '#92400E',
-  // Periodic Inspection
-  'HVAC Filter Change': '#0284C7', 'Water Filter Replacement': '#0891B2', 'Dryer Vent Cleaning': '#F97316',
-  'Pest Control': '#DC2626', 'Lawn Maintenance': '#16A34A', 'HVAC Service': '#0284C7',
-  'Water Heater Flush': '#EF4444', 'Termite Inspection': '#92400E',
-};
 const SUBCATEGORY_ICONS: Record<string, string> = {
   // Appliances
   Refrigerator: 'thermometer-outline', Oven: 'flame-outline', Microwave: 'radio-outline',
@@ -104,7 +64,42 @@ const SUBCATEGORY_ICONS: Record<string, string> = {
   Workbenches: 'hammer-outline', Shelving: 'layers-outline', 'Safety Equipment': 'shield-outline', 'Other Items': 'ellipsis-horizontal-circle-outline',
 };
 
-type Props = { visible: boolean; categoryId: string | null; onClose: () => void; };
+// Default expected lifespan (years) by subcategory name
+const DEFAULT_LIFE_YEARS: Record<string, number> = {
+  // Appliances
+  Refrigerator: 13, Oven: 15, Microwave: 9, Washer: 10, Dryer: 13,
+  Dishwasher: 9, Cooktop: 15, Chimney: 30, 'Wine Cooler': 10, 'Ice Maker': 10,
+  // HVAC
+  'Central Air Conditioner': 15, Furnace: 20, 'Heat Pump': 15,
+  'Air Purifier': 10, Thermostat: 10,
+  // Lawn / Garden
+  'Lawn Mower': 10, 'Lawn Trimmer': 8, 'Sprinkler System': 20,
+  'Garden Tools': 15, 'Outdoor Furniture': 10,
+  // Plumbing
+  'Water Heaters': 12, Faucets: 20, Toilets: 50,
+  Sinks: 25, 'Garbage Disposals': 12, 'Pipes & Drains': 50, 'Sump Pumps': 10,
+  // Electrical
+  'Electrical Panel': 25, 'Outlets & Switches': 15, Lighting: 10,
+  'Circuit Breakers': 25, 'Ceiling Fans': 15, 'Smoke Detectors': 10, 'Surge Protectors': 5,
+  // Security
+  Cameras: 7, 'Doorbell Cameras': 7, 'Security System': 10,
+  'Smart Locks': 8, 'Motion Sensors': 10, 'Keypad / Control Panel': 10, 'Window Sensors': 10,
+  // Garage
+  'Garage Door Opener': 12, 'Garage Door': 30, 'Springs & Cables': 7,
+  'Sensors & Remotes': 10, 'Storage Systems': 20, Flooring: 20,
+  // Pool / Spa
+  'Pool Pump': 10, 'Pool Filter': 8, Heater: 10,
+  Chlorinator: 7, 'Pool Lights': 8, Spa: 15, 'Pool Cleaner': 5,
+};
+
+const OVERVIEW_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'attention', label: 'Needs attention' },
+  { key: 'warranty', label: 'In warranty' },
+] as const;
+type OverviewFilter = typeof OVERVIEW_FILTERS[number]['key'];
+
+type Props = { visible: boolean; categoryId: string | null; onClose: () => void; screenMode?: boolean; };
 
 // ─ Edit appliance field state ─
 type EditFields = {
@@ -113,7 +108,7 @@ type EditFields = {
   warrantyExpiry: string; location: string; notes: string;
 };
 
-export default function ApplianceModal({ visible, categoryId, onClose }: Props) {
+export default function ApplianceModal({ visible, categoryId, onClose, screenMode = false }: Props) {
   const { width, height } = useWindowDimensions();
   const isWide = width >= 768;
 
@@ -131,7 +126,7 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
 
   // ── Core state
   const [selectedApplianceId, setSelectedApplianceId] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [allCollapsed, setAllCollapsed] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
@@ -172,7 +167,23 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   });
   const [editSaving, setEditSaving] = useState(false);
 
+  // ── Overview mode
+  const [viewMode, setViewMode] = useState<'overview' | 'tree'>('overview');
+  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>('all');
+  const [overviewSortCol, setOverviewSortCol] = useState<string | null>(null);
+  const [overviewSortDir, setOverviewSortDir] = useState<'asc' | 'desc'>('asc');
+  const [overviewDeleteTarget, setOverviewDeleteTarget] = useState<any>(null);
+
+  const { assets } = useAssetStore();
+
   const category = categories.find(c => c.id === categoryId);
+
+  // Assets from the lifecycle tracker that belong to this category
+  const categoryAssets = assets.filter(a => {
+    const ac = a.category.toLowerCase();
+    const cn = (category?.name ?? '').toLowerCase();
+    return ac === cn || cn.includes(ac) || ac.includes(cn);
+  });
 
   useEffect(() => {
     if (!visible || !selectedPropertyId || !categoryId) return;
@@ -209,13 +220,7 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
 
   const filteredAppliances = appliances.filter(a => {
     const subIds = catSubcategories.map(s => s.id);
-    const inCat = subIds.includes((a as any).subcategory_id ?? a.subcategoryId);
-    const q = search.toLowerCase();
-    const matchSearch = !search ||
-      a.name.toLowerCase().includes(q) ||
-      (a.brand ?? '').toLowerCase().includes(q) ||
-      ((a as any).model_number ?? a.modelNumber ?? '').toLowerCase().includes(q);
-    return inCat && matchSearch;
+    return subIds.includes((a as any).subcategory_id ?? a.subcategoryId);
   });
 
   const selectedAppliance = appliances.find(a => a.id === selectedApplianceId) as any;
@@ -273,9 +278,9 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   };
 
   const repairTypeConfig = (rt: string) => {
-    if (rt === 'service') return { label: 'Service', color: Colors.accentBlue, bg: '#EFF6FF' };
-    if (rt === 'improvement') return { label: 'Improve', color: Colors.accentPurple, bg: '#F5F3FF' };
-    return { label: 'Repair', color: Colors.accentOrange, bg: '#FFF7ED' };
+    if (rt === 'service') return { label: 'Service', color: Colors.accentBlue, bg: Colors.accentBlueBg2 };
+    if (rt === 'improvement') return { label: 'Improve', color: Colors.accentPurple, bg: Colors.accentPurpleBg };
+    return { label: 'Repair', color: Colors.accentOrange, bg: Colors.accentOrangeBg };
   };
 
   const toggleGroup = (id: string) => {
@@ -462,10 +467,414 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   };
 
   const handleClose = () => {
-    setSelectedApplianceId(null); setShowDetail(false); setSearch('');
+    setSelectedApplianceId(null); setShowDetail(false);
     setScanFillCount(0); setEditMode(false); setOpenSubMenu(null);
     setOpenApplianceMenu(null); setRenameApplianceId(null); setRenameApplianceName('');
     onClose();
+  };
+
+  // ── Overview helpers ──────────────────────────────────────────────────────
+
+  function getApplianceMetrics(appliance: any, subcategoryName: string) {
+    const currentYear = new Date().getFullYear();
+    const purchaseDate = appliance.purchase_date ?? appliance.purchaseDate;
+    const installedYear = purchaseDate ? new Date(purchaseDate).getFullYear() : null;
+    const expectedLife = appliance.expected_life_years ?? appliance.expectedLifeYears
+      ?? DEFAULT_LIFE_YEARS[subcategoryName] ?? null;
+    if (!installedYear || !expectedLife) {
+      return { remainingYears: null, healthPct: null, status: null, expectedLife, installedYear };
+    }
+    const remainingYears = installedYear + expectedLife - currentYear;
+    const healthPct = Math.max(0, Math.min(1, remainingYears / expectedLife));
+    let status: 'good' | 'monitor' | 'replace';
+    if (healthPct > 0.33) status = 'good';
+    else if (healthPct > 0.1) status = 'monitor';
+    else status = 'replace';
+    return { remainingYears, healthPct, status, expectedLife, installedYear };
+  }
+
+  function getNextServiceTask(applianceId: string) {
+    const now = Date.now();
+    const tasks = applianceTasks.filter(t => {
+      const aid = (t as any).appliance_id ?? t.applianceId;
+      const due = (t as any).next_due_date ?? t.nextDueDate;
+      return aid === applianceId && t.status !== 'done' && !!due;
+    });
+    if (!tasks.length) return null;
+    return tasks.sort((a, b) => {
+      const da = new Date((a as any).next_due_date ?? a.nextDueDate ?? '').getTime();
+      const db = new Date((b as any).next_due_date ?? b.nextDueDate ?? '').getTime();
+      return da - db;
+    })[0];
+  }
+
+  function getOverviewStatusConfig(status: 'good' | 'monitor' | 'replace' | null) {
+    if (status === 'replace') return { label: 'Replace soon', color: Colors.danger, bg: Colors.dangerBg };
+    if (status === 'monitor') return { label: 'Monitor', color: Colors.warning, bg: Colors.accentOrangeBg };
+    return { label: 'Good', color: Colors.success, bg: Colors.successBg };
+  }
+
+  function getHealthBarColor(status: 'good' | 'monitor' | 'replace' | null) {
+    if (status === 'replace') return Colors.danger;
+    if (status === 'monitor') return Colors.warning;
+    return Colors.success;
+  }
+
+  // ── OVERVIEW PANEL ────────────────────────────────────────────────────────
+  const renderOverviewPanel = () => {
+    // Apply filter
+    const overviewAppliances = filteredAppliances.filter(a => {
+      if (overviewFilter === 'all') return true;
+      const sub = catSubcategories.find(s => s.id === ((a as any).subcategory_id ?? a.subcategoryId));
+      const m = getApplianceMetrics(a, sub?.name ?? '');
+      if (overviewFilter === 'attention') return m.status === 'replace' || m.status === 'monitor';
+      if (overviewFilter === 'warranty') {
+        const exp = (a as any).warranty_expiry ?? a.warrantyExpiry;
+        return !!exp && new Date(exp) > new Date();
+      }
+      return true;
+    });
+
+    // Group by subcategory
+    const grouped: Record<string, any[]> = {};
+    overviewAppliances.forEach(a => {
+      const sub = catSubcategories.find(s => s.id === ((a as any).subcategory_id ?? a.subcategoryId));
+      const key = sub?.name ?? 'Other';
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(a);
+    });
+
+    // Sort within each group
+    const sortedGroupKeys = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
+
+    function sortGroup(items: any[]): any[] {
+      if (!overviewSortCol) return items;
+      return [...items].sort((a, b) => {
+        const subA = catSubcategories.find(s => s.id === ((a as any).subcategory_id ?? a.subcategoryId));
+        const subB = catSubcategories.find(s => s.id === ((b as any).subcategory_id ?? b.subcategoryId));
+        let va: any, vb: any;
+        if (overviewSortCol === 'name') { va = a.name; vb = b.name; }
+        else if (overviewSortCol === 'purchased') {
+          va = (a as any).purchase_date ?? a.purchaseDate ?? '';
+          vb = (b as any).purchase_date ?? b.purchaseDate ?? '';
+        }
+        else if (overviewSortCol === 'value') {
+          va = Number((a as any).purchase_price ?? a.purchasePrice ?? 0);
+          vb = Number((b as any).purchase_price ?? b.purchasePrice ?? 0);
+        }
+        else if (overviewSortCol === 'life') {
+          va = getApplianceMetrics(a, subA?.name ?? '').remainingYears ?? -999;
+          vb = getApplianceMetrics(b, subB?.name ?? '').remainingYears ?? -999;
+        }
+        else if (overviewSortCol === 'warranty') {
+          va = (a as any).warranty_expiry ?? a.warrantyExpiry ?? '';
+          vb = (b as any).warranty_expiry ?? b.warrantyExpiry ?? '';
+        }
+        else { va = a.name; vb = b.name; }
+        if (typeof va === 'string') return overviewSortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+        return overviewSortDir === 'asc' ? va - vb : vb - va;
+      });
+    }
+
+    const handleOverviewSort = (col: string) => {
+      if (overviewSortCol === col) setOverviewSortDir(d => d === 'asc' ? 'desc' : 'asc');
+      else { setOverviewSortCol(col); setOverviewSortDir('asc'); }
+    };
+
+    const SortHeader = ({ label, colKey, flex, minWidth }: { label: string; colKey: string; flex?: number; minWidth?: number }) => (
+      <TouchableOpacity
+        onPress={() => handleOverviewSort(colKey)}
+        style={{ flex, minWidth, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <Text style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.4,
+          color: overviewSortCol === colKey ? Colors.primary : Colors.textSecondary }}>
+          {label}
+        </Text>
+        {overviewSortCol === colKey && (
+          <Ionicons name={overviewSortDir === 'asc' ? 'arrow-up' : 'arrow-down'} size={9} color={Colors.primary} />
+        )}
+      </TouchableOpacity>
+    );
+
+    const fmtShortDate = (d?: string) => {
+      if (!d) return '—';
+      const dt = new Date(d);
+      return `${dt.toLocaleString('en-US', { month: 'short' })} '${String(dt.getFullYear()).slice(2)}`;
+    };
+
+    const fmtNextService = (task: any) => {
+      if (!task) return null;
+      const due = (task as any).next_due_date ?? task.nextDueDate;
+      if (!due) return null;
+      const name = (task as any).task_name ?? task.taskName ?? '';
+      const d = new Date(due);
+      const daysLeft = Math.ceil((d.getTime() - Date.now()) / 86400000);
+      const dateStr = d.toLocaleString('en-US', { month: 'short', day: 'numeric' });
+      const isUrgent = daysLeft <= 30;
+      return { label: `${name ? name + ' · ' : ''}${dateStr}`, isUrgent, daysLeft };
+    };
+
+    // ── Unified CardRow list (web + mobile) ─────────────────────────────────
+    const renderUnifiedList = () => (
+      <ScrollView style={{ flex: 1 }}>
+        {sortedGroupKeys.length === 0 ? (
+          <View style={{ paddingVertical: 40, alignItems: 'center', gap: 8 }}>
+            <Ionicons name="cube-outline" size={36} color={Colors.border} />
+            <Text style={{ fontSize: 13, color: Colors.textMuted }}>No items match this filter</Text>
+          </View>
+        ) : (
+          sortedGroupKeys.map(groupKey => {
+            const items = sortGroup(grouped[groupKey]);
+            const subIcon = (SUBCATEGORY_ICONS[groupKey] ?? 'cube-outline') as any;
+            const subColor = SubcategoryColors[groupKey] ?? Colors.accentBlue;
+            const matchedSub = catSubcategories.find(s => s.name === groupKey);
+            return (
+              <View key={groupKey}>
+                {/* Group header */}
+                <View style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 8,
+                  paddingHorizontal: 14, paddingVertical: 8,
+                  backgroundColor: Colors.background,
+                  borderTopWidth: 1, borderTopColor: Colors.border,
+                }}>
+                  <Ionicons name={subIcon} size={13} color={subColor} />
+                  <Text style={{ fontSize: 9, fontWeight: '700', color: Colors.textSecondary, flex: 1, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                    {groupKey}
+                  </Text>
+                  <View style={{ minWidth: 20, height: 18, borderRadius: 9, backgroundColor: Colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.textSecondary }}>{items.length}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => { setAddSubcategoryId(matchedSub?.id ?? null); setShowAddAppliance(true); }}
+                    style={{ paddingHorizontal: 6 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '600', color: Colors.success }}>+ Add</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {items.map((appliance: any) => {
+                  const sub = catSubcategories.find(s => s.id === ((appliance as any).subcategory_id ?? appliance.subcategoryId));
+                  const m = getApplianceMetrics(appliance, sub?.name ?? '');
+                  const barColor = getHealthBarColor(m.status);
+                  const statusCfg = getOverviewStatusConfig(m.status);
+                  const exp = (appliance as any).warranty_expiry ?? appliance.warrantyExpiry;
+                  const isWarrantyActive = !!exp && new Date(exp) > new Date();
+                  const warrantyYear = exp ? new Date(exp).getFullYear() : null;
+                  const nextTask = getNextServiceTask(appliance.id);
+                  const nextSvc = fmtNextService(nextTask);
+                  const photoUrl = (appliance as any).photo_url ?? appliance.photoUrl;
+                  const isOpen = selectedApplianceId === appliance.id;
+
+                  const accentColor = m.status === 'replace' ? Colors.danger : m.status === 'monitor' ? Colors.warning : m.status === 'good' ? Colors.success : Colors.border;
+
+                  const badgesNode = (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                      {m.status && (
+                        <View style={{ backgroundColor: statusCfg.bg, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+                          <Text style={{ fontSize: 9, fontWeight: '700', color: statusCfg.color }}>{statusCfg.label}</Text>
+                        </View>
+                      )}
+                      {isWarrantyActive ? (
+                        <View style={{ backgroundColor: Colors.successBg, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+                          <Text style={{ fontSize: 9, fontWeight: '700', color: Colors.success }}>Warranty {warrantyYear}</Text>
+                        </View>
+                      ) : null}
+                      {nextSvc && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: nextSvc.isUrgent ? Colors.accentOrangeBg : Colors.background, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: nextSvc.isUrgent ? Colors.warning + '40' : Colors.border }}>
+                          <Ionicons name="notifications-outline" size={9} color={nextSvc.isUrgent ? Colors.warning : Colors.textMuted} />
+                          <Text style={{ fontSize: 9, color: nextSvc.isUrgent ? Colors.warning : Colors.textMuted, fontWeight: '600' }} numberOfLines={1}>{nextSvc.label}</Text>
+                        </View>
+                      )}
+                    </View>
+                  );
+
+                  return (
+                    <CardRow
+                      key={appliance.id}
+                      accentColor={accentColor}
+                      icon={
+                        photoUrl ? (
+                          <Image source={{ uri: photoUrl }} style={{ width: 34, height: 34, borderRadius: 7, backgroundColor: Colors.background }} resizeMode="cover" />
+                        ) : (
+                          <View style={{ width: 34, height: 34, borderRadius: 7, backgroundColor: subColor + '20', alignItems: 'center', justifyContent: 'center' }}>
+                            <Ionicons name={(SUBCATEGORY_ICONS[sub?.name ?? ''] ?? 'cube-outline') as any} size={16} color={subColor} />
+                          </View>
+                        )
+                      }
+                      name={appliance.name}
+                      subtitle={[(appliance as any).brand, (appliance as any).model_number ?? appliance.modelNumber, fmtShortDate((appliance as any).purchase_date ?? appliance.purchaseDate)].filter(Boolean).join(' · ')}
+                      primaryValue={m.remainingYears !== null && m.healthPct !== null ? (m.remainingYears > 0 ? `${m.remainingYears}yr left` : 'Expired') : undefined}
+                      badges={badgesNode}
+                      barPercent={m.healthPct !== null ? Math.round((m.healthPct ?? 0) * 100) : undefined}
+                      barLabel={m.remainingYears !== null && m.remainingYears > 0 ? `${m.remainingYears}yr left` : undefined}
+                      isOpen={isOpen}
+                      onToggle={() => {
+                        const nid = isOpen ? null : appliance.id;
+                        setSelectedApplianceId(nid);
+                        setEditMode(false);
+                        if (nid) fetchApplianceMedia(nid);
+                      }}
+                      onDelete={() => setOverviewDeleteTarget(appliance)}
+                      expandedContent={renderExpandedDetail(appliance)}
+                    />
+                  );
+                })}
+              </View>
+            );
+          })
+        )}
+
+        {/* Asset Lifecycle section */}
+        {categoryAssets.length > 0 && (
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: Colors.background, borderTopWidth: 1, borderTopColor: Colors.border }}>
+              <Ionicons name="layers-outline" size={13} color={Colors.primary} />
+              <Text style={{ fontSize: 9, fontWeight: '700', color: Colors.primary, flex: 1, letterSpacing: 0.5, textTransform: 'uppercase' }}>Asset Lifecycle</Text>
+              <View style={{ minWidth: 20, height: 18, borderRadius: 9, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.primary }}>{categoryAssets.length}</Text>
+              </View>
+            </View>
+            {categoryAssets.map((asset) => {
+              const currentYear = new Date().getFullYear();
+              const endYear = (asset.installedYear ?? currentYear) + (asset.expectedLifeYears ?? 1);
+              const remainingYears = endYear - currentYear;
+              const healthPct = Math.max(0, Math.min(1, remainingYears / (asset.expectedLifeYears ?? 1)));
+              const assetStatus = healthPct > 0.5 ? 'good' : healthPct > 0.2 ? 'monitor' : 'replace';
+              const statusColor = assetStatus === 'good' ? Colors.success : assetStatus === 'monitor' ? Colors.warning : Colors.danger;
+              const statusLabel = assetStatus === 'good' ? 'Good' : assetStatus === 'monitor' ? 'Monitor' : 'Replace soon';
+              const statusBg = assetStatus === 'good' ? Colors.successBg : assetStatus === 'monitor' ? Colors.accentOrangeBg : Colors.dangerBg;
+              const exp = asset.warrantyExpiry;
+              const isWarrantyActive = !!exp && new Date(exp) > new Date();
+              const warrantyYear = exp ? new Date(exp).getFullYear() : null;
+              const accentColor = assetStatus === 'replace' ? Colors.danger : assetStatus === 'monitor' ? Colors.warning : Colors.success;
+              return (
+                <CardRow
+                  key={asset.id}
+                  accentColor={accentColor}
+                  icon={
+                    <View style={{ width: 34, height: 34, borderRadius: 7, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name={(asset.icon ?? 'cube-outline') as any} size={16} color={Colors.primary} />
+                    </View>
+                  }
+                  name={asset.name}
+                  subtitle={`Asset · Installed ${asset.installedYear} · ${asset.expectedLifeYears}yr life`}
+                  primaryValue={remainingYears > 0 ? `${remainingYears}yr left` : 'Expired'}
+                  badges={
+                    <View style={{ flexDirection: 'row', gap: 4, flexWrap: 'wrap' }}>
+                      <View style={{ backgroundColor: statusBg, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+                        <Text style={{ fontSize: 9, fontWeight: '700', color: statusColor }}>{statusLabel}</Text>
+                      </View>
+                      {isWarrantyActive ? (
+                        <View style={{ backgroundColor: Colors.successBg, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 }}>
+                          <Text style={{ fontSize: 9, fontWeight: '700', color: Colors.success }}>Warranty {warrantyYear}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  }
+                  barPercent={Math.round(healthPct * 100)}
+                  isOpen={false}
+                  onToggle={() => {}}
+                  onDelete={() => {}}
+                />
+              );
+            })}
+          </View>
+        )}
+
+        {/* Footer */}
+        <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.background }}>
+          <Text style={{ fontSize: 12, color: Colors.textMuted }}>
+            {overviewAppliances.length} item{overviewAppliances.length !== 1 ? 's' : ''} · {filteredAppliances.filter(a => {
+              const sub = catSubcategories.find(s => s.id === ((a as any).subcategory_id ?? a.subcategoryId));
+              const m = getApplianceMetrics(a, sub?.name ?? '');
+              return m.status === 'replace' || m.status === 'monitor';
+            }).length} need attention
+          </Text>
+        </View>
+      </ScrollView>
+    );
+
+    return (
+      <View style={{ flex: 1, borderRightWidth: isWide ? 1 : 0, borderRightColor: Colors.border, backgroundColor: Colors.card }}>
+        {/* Toolbar: filter pills + Add item */}
+        <View style={{
+          borderBottomWidth: 1, borderBottomColor: Colors.border,
+          paddingHorizontal: 10, paddingVertical: 8,
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {OVERVIEW_FILTERS.map(f => {
+                  const isActive = overviewFilter === f.key;
+                  const count = f.key === 'all' ? filteredAppliances.length
+                    : filteredAppliances.filter(a => {
+                        const sub = catSubcategories.find(s => s.id === ((a as any).subcategory_id ?? a.subcategoryId));
+                        const m = getApplianceMetrics(a, sub?.name ?? '');
+                        if (f.key === 'attention') return m.status === 'replace' || m.status === 'monitor';
+                        if (f.key === 'warranty') {
+                          const exp = (a as any).warranty_expiry ?? a.warrantyExpiry;
+                          return !!exp && new Date(exp) > new Date();
+                        }
+                        return false;
+                      }).length;
+                  return (
+                    <TouchableOpacity
+                      key={f.key}
+                      onPress={() => setOverviewFilter(f.key)}
+                      style={{
+                        flexDirection: 'row', alignItems: 'center', gap: 5,
+                        paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1,
+                        borderColor: isActive ? Colors.primary : Colors.border,
+                        backgroundColor: isActive ? Colors.primary : Colors.card,
+                      }}>
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: isActive ? 'white' : Colors.textSecondary }}>{f.label}</Text>
+                      <View style={{ minWidth: 16, height: 15, borderRadius: 8, backgroundColor: isActive ? 'rgba(255,255,255,0.25)' : Colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
+                        <Text style={{ fontSize: 9, fontWeight: '700', color: isActive ? 'white' : Colors.textMuted }}>{count}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            <TouchableOpacity
+              onPress={() => { setAddSubcategoryId(null); setShowAddAppliance(true); }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 }}>
+              <Ionicons name="add" size={13} color="white" />
+              <Text style={{ fontSize: 11, color: 'white', fontWeight: '700' }}>Add item</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {renderUnifiedList()}
+
+        {/* Delete confirm overlay */}
+        {overviewDeleteTarget && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24, zIndex: 99 }}>
+            <View style={{ backgroundColor: Colors.card, borderRadius: 16, padding: 24, width: '100%', maxWidth: 380 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 }}>Delete Item?</Text>
+              <Text style={{ fontSize: 14, color: Colors.textSecondary, marginBottom: 20 }}>
+                Are you sure you want to delete "{overviewDeleteTarget.name}"?
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => setOverviewDeleteTarget(null)}
+                  style={{ flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 14, color: Colors.textSecondary, fontWeight: '600' }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={async () => {
+                    const id = overviewDeleteTarget.id;
+                    setOverviewDeleteTarget(null);
+                    if (selectedApplianceId === id) { setSelectedApplianceId(null); setShowDetail(false); }
+                    await deleteAppliance(id);
+                  }}
+                  style={{ flex: 1, paddingVertical: 10, borderRadius: 8, backgroundColor: Colors.danger, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 14, color: 'white', fontWeight: '700' }}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+      </View>
+    );
   };
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -473,11 +882,9 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   // ══════════════════════════════════════════════════════════════════════════
   const renderListPanel = () => (
     <View style={{
-      width: isWide ? 280 : '100%',
-      borderRightWidth: isWide ? 1 : 0,
-      borderRightColor: Colors.border,
+      width: '100%',
       backgroundColor: Colors.card,
-      flex: isWide ? undefined : 1,
+      flex: 1,
     }}>
       {/* Panel header */}
       <View style={{
@@ -497,28 +904,6 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
           <Ionicons name="add" size={13} color="white" />
           <Text style={{ fontSize: 11, color: 'white', fontWeight: '700' }}>Add subcategory</Text>
         </TouchableOpacity>
-      </View>
-
-      {/* Search */}
-      <View style={{
-        flexDirection: 'row', alignItems: 'center',
-        marginHorizontal: 10, marginVertical: 8,
-        backgroundColor: Colors.background,
-        borderRadius: 8, borderWidth: 1, borderColor: Colors.border,
-        paddingHorizontal: 8, gap: 5,
-      }}>
-        <Ionicons name="search-outline" size={14} color={Colors.textMuted} />
-        <TextInput
-          value={search} onChangeText={setSearch}
-          placeholder="Search..."
-          placeholderTextColor={Colors.textMuted}
-          style={{ flex: 1, paddingVertical: 7, fontSize: 12, color: Colors.textPrimary }}
-        />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={14} color={Colors.textMuted} />
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Collapse all + Add item row */}
@@ -723,6 +1108,349 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   );
 
   // ══════════════════════════════════════════════════════════════════════════
+  // ── EXPANDABLE ROW DETAIL (inline expansion in Overview panel)
+  // ══════════════════════════════════════════════════════════════════════════
+  const renderExpandedDetail = (appliance: any) => {
+    const a = appliance;
+    const collapse = () => { setSelectedApplianceId(null); setEditMode(false); };
+
+    const editInputStyle = {
+      borderWidth: 1, borderColor: Colors.primary, borderRadius: 6,
+      paddingHorizontal: 8, paddingVertical: 6,
+      fontSize: 13, color: Colors.textPrimary,
+      backgroundColor: Colors.noteGreenBg,
+    } as const;
+
+    // ── Action strip
+    const ActionStrip = (
+      <View style={{
+        flexDirection: 'row', alignItems: 'center', gap: 8,
+        paddingHorizontal: 14, paddingVertical: 10,
+        borderBottomWidth: 1, borderBottomColor: Colors.border, flexWrap: 'wrap',
+      }}>
+        <TouchableOpacity
+          onPress={() => setShowLogService(true)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: Colors.primary }}>
+          <Ionicons name="add" size={15} color="white" />
+          <Text style={{ fontSize: 13, color: 'white', fontWeight: '700' }}>Log service</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => openEditMode(a)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.card }}>
+          <Ionicons name="create-outline" size={15} color={Colors.textSecondary} />
+          <Text style={{ fontSize: 13, color: Colors.textSecondary, fontWeight: '600' }}>Edit fields</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => { setScanFillCount(0); setShowScan(true); }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.card }}>
+          <Ionicons name="camera-outline" size={15} color={Colors.textSecondary} />
+          <Text style={{ fontSize: 13, color: Colors.textSecondary, fontWeight: '600' }}>Scan / Photo</Text>
+        </TouchableOpacity>
+        {isWide && (
+          <TouchableOpacity
+            onPress={collapse}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, marginLeft: 'auto' as any }}>
+            <Ionicons name="chevron-up" size={14} color={Colors.textSecondary} />
+            <Text style={{ fontSize: 12, color: Colors.textSecondary, fontWeight: '600' }}>Minimize</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+
+    // ── AI scan banner
+    const ScanBanner = scanFillCount > 0 ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.successBg, borderRadius: 8, padding: 10, marginHorizontal: 14, marginBottom: 8 }}>
+        <Ionicons name="checkmark-circle" size={15} color={Colors.success} />
+        <Text style={{ fontSize: 12, color: Colors.success, fontWeight: '600' }}>
+          AI filled {scanFillCount} fields — review and edit below
+        </Text>
+      </View>
+    ) : null;
+
+    // ── Information card
+    const InfoCard = (
+      <View style={{ backgroundColor: Colors.card, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, padding: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="information-circle-outline" size={16} color={Colors.textSecondary} />
+            <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Information</Text>
+          </View>
+          {!editMode ? (
+            <TouchableOpacity onPress={() => openEditMode(a)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="create-outline" size={14} color={Colors.textSecondary} />
+              <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Edit fields</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity onPress={() => setEditMode(false)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: Colors.border }}>
+                <Text style={{ fontSize: 12, color: Colors.textSecondary, fontWeight: '600' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleSaveAppliance} disabled={editSaving} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: Colors.primary, opacity: editSaving ? 0.7 : 1 }}>
+                {editSaving && <ActivityIndicator size="small" color="white" />}
+                <Text style={{ fontSize: 12, color: 'white', fontWeight: '700' }}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+        {editMode ? (
+          <View style={{ gap: 10 }}>
+            <View>
+              <Text style={fieldLabelStyle}>Item Name *</Text>
+              <TextInput value={editFields.name} onChangeText={v => setEditFields(p => ({ ...p, name: v }))} placeholder="e.g. Kitchen Refrigerator" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Brand</Text>
+                <TextInput value={editFields.brand} onChangeText={v => setEditFields(p => ({ ...p, brand: v }))} placeholder="Samsung" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Model #</Text>
+                <TextInput value={editFields.modelNumber} onChangeText={v => setEditFields(p => ({ ...p, modelNumber: v }))} placeholder="RF28R7351SR" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Serial Number</Text>
+                <TextInput value={editFields.serialNumber} onChangeText={v => setEditFields(p => ({ ...p, serialNumber: v }))} placeholder="0G7H3CBT..." placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Manufacturer</Text>
+                <TextInput value={editFields.manufacturer} onChangeText={v => setEditFields(p => ({ ...p, manufacturer: v }))} placeholder="Samsung Electronics" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Purchased (YYYY-MM-DD)</Text>
+                <TextInput value={editFields.purchaseDate} onChangeText={v => setEditFields(p => ({ ...p, purchaseDate: v }))} placeholder="2022-03-14" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Purchase Price ($)</Text>
+                <TextInput value={editFields.purchasePrice} onChangeText={v => setEditFields(p => ({ ...p, purchasePrice: v }))} placeholder="2499.00" placeholderTextColor={Colors.textMuted} keyboardType="decimal-pad" style={editInputStyle} />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Warranty Until (YYYY-MM-DD)</Text>
+                <TextInput value={editFields.warrantyExpiry} onChangeText={v => setEditFields(p => ({ ...p, warrantyExpiry: v }))} placeholder="2027-03-14" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={fieldLabelStyle}>Location</Text>
+                <TextInput value={editFields.location} onChangeText={v => setEditFields(p => ({ ...p, location: v }))} placeholder="Kitchen" placeholderTextColor={Colors.textMuted} style={editInputStyle} />
+              </View>
+            </View>
+            <View>
+              <Text style={fieldLabelStyle}>Notes</Text>
+              <TextInput value={editFields.notes} onChangeText={v => setEditFields(p => ({ ...p, notes: v }))} placeholder="Filter spec, serial info..." placeholderTextColor={Colors.textMuted} multiline style={{ ...editInputStyle, height: 60, textAlignVertical: 'top' }} />
+            </View>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+            {[
+              { label: 'Brand', value: a.brand },
+              { label: 'Model', value: (a as any).model_number ?? a.modelNumber },
+              { label: 'Serial', value: (a as any).serial_number ?? a.serialNumber },
+              { label: 'Manufacturer', value: a.manufacturer },
+              { label: 'Purchased', value: fmtDate((a as any).purchase_date ?? a.purchaseDate) !== '—' ? fmtDate((a as any).purchase_date ?? a.purchaseDate) : null },
+              { label: 'Purchase Price', value: (a.purchase_price ?? a.purchasePrice) ? `$${Number(a.purchase_price ?? a.purchasePrice).toFixed(2)}` : null },
+              { label: 'Warranty Until', value: fmtDate((a as any).warranty_expiry ?? a.warrantyExpiry) !== '—' ? fmtDate((a as any).warranty_expiry ?? a.warrantyExpiry) : null },
+              { label: 'Location', value: a.location },
+            ].map(field => (
+              <View key={field.label} style={{ width: '45%' }}>
+                <Text style={fieldLabelStyle}>{field.label}</Text>
+                <Text style={{ fontSize: 13, color: Colors.textPrimary }}>{field.value || '—'}</Text>
+              </View>
+            ))}
+            {a.notes && (
+              <View style={{ width: '100%' }}>
+                <Text style={fieldLabelStyle}>Notes</Text>
+                <Text style={{ fontSize: 13, color: Colors.textPrimary }}>{a.notes}</Text>
+              </View>
+            )}
+          </View>
+        )}
+      </View>
+    );
+
+    // ── Photos card
+    const PhotosCard = (
+      <View style={{ backgroundColor: Colors.card, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, padding: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="images-outline" size={16} color={Colors.textSecondary} />
+            <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Photos</Text>
+          </View>
+          <TouchableOpacity onPress={handleUploadPhoto}>
+            <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>+ Add photo</Text>
+          </TouchableOpacity>
+        </View>
+        {photosForSelected.length === 0 ? (
+          <TouchableOpacity onPress={handleUploadPhoto} style={{ alignItems: 'center', paddingVertical: 18, gap: 6, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed', borderRadius: 8 }}>
+            <Ionicons name="camera-outline" size={28} color={Colors.textMuted} />
+            <Text style={{ fontSize: 12, color: Colors.textMuted }}>Tap to add a photo</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {photosForSelected.map(ph => (
+              <View key={ph.id} style={{ position: 'relative' }}>
+                <Image source={{ uri: (ph as any).url }} style={{ width: 72, height: 72, borderRadius: 8, backgroundColor: Colors.background }} resizeMode="cover" />
+                <TouchableOpacity onPress={() => handleDeleteMedia(ph.id, (ph as any).filename ?? 'Photo')} style={{ position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: Colors.danger, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="close" size={11} color="white" />
+                </TouchableOpacity>
+              </View>
+            ))}
+            <TouchableOpacity onPress={handleUploadPhoto} style={{ width: 72, height: 72, borderRadius: 8, backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+              <Ionicons name="add" size={18} color={Colors.primary} />
+              <Text style={{ fontSize: 9, color: Colors.primary, fontWeight: '600' }}>Add</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    );
+
+    // ── Repairs card
+    const RepairsCard = (
+      <View style={{ backgroundColor: Colors.card, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1, borderBottomColor: Colors.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Ionicons name="construct-outline" size={16} color={Colors.accentOrange} />
+            <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Repairs</Text>
+            {categoryRepairs.length > 0 && (
+              <View style={{ backgroundColor: Colors.warningBg, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: Colors.warningLight }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: Colors.warning }}>{categoryRepairs.length} THIS YEAR</Text>
+              </View>
+            )}
+          </View>
+          <TouchableOpacity onPress={() => setShowLogService(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: Colors.primary }}>
+            <Ionicons name="add" size={13} color="white" />
+            <Text style={{ fontSize: 11, color: 'white', fontWeight: '700' }}>Add</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.border, backgroundColor: Colors.background, flexWrap: 'wrap' }}>
+          {([
+            { key: 'all', label: 'All', dot: null },
+            { key: 'repair', label: 'Repairs', dot: Colors.accentOrange },
+            { key: 'service', label: 'Service', dot: Colors.accentBlue },
+            { key: 'improvement', label: 'Improvements', dot: Colors.accentPurple },
+          ] as { key: string; label: string; dot: string | null }[]).map(tab => {
+            const count = tab.key === 'all' ? categoryRepairs.length
+              : categoryRepairs.filter(r => { const rt = (r as any).repair_type; return tab.key === 'repair' ? (!rt || rt === 'repair') : rt === tab.key; }).length;
+            const isActive = repairTypeFilter === (tab.key as any);
+            return (
+              <TouchableOpacity key={tab.key} onPress={() => setRepairTypeFilter(tab.key as any)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 16, borderWidth: 1, backgroundColor: isActive ? (tab.key === 'all' ? Colors.textPrimary : Colors.card) : Colors.card, borderColor: isActive ? (tab.key === 'all' ? Colors.textPrimary : tab.dot ?? Colors.border) : Colors.border }}>
+                {tab.dot && <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tab.dot }} />}
+                <Text style={{ fontSize: 11, fontWeight: '600', color: isActive ? (tab.key === 'all' ? Colors.card : tab.dot ?? Colors.textPrimary) : Colors.textSecondary }}>{tab.label}</Text>
+                <Text style={{ fontSize: 10, color: Colors.textMuted }}>({count})</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {filteredCategoryRepairs.length === 0 ? (
+          <View style={{ padding: 20, alignItems: 'center' }}>
+            <Text style={{ fontSize: 12, color: Colors.textMuted }}>No repairs logged yet</Text>
+          </View>
+        ) : (
+          filteredCategoryRepairs.slice(0, 5).map((repair: any, index: number) => {
+            const rt = (repair as any).repair_type ?? 'repair';
+            const tc = repairTypeConfig(rt);
+            return (
+              <TouchableOpacity key={repair.id} onPress={() => { setSelectedRepair(repair); setShowRepairDetail(true); }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: index % 2 === 0 ? Colors.card : Colors.rowAlt }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: Colors.textPrimary }} numberOfLines={1}>{repair.title}</Text>
+                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
+                    {repair.date ? new Date(repair.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'} · {(repair.vendor_name ?? repair.vendorName) ?? 'Self-Done'}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: tc.bg, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 12 }}>
+                  <Text style={{ fontSize: 10, color: tc.color, fontWeight: '700' }}>{tc.label}</Text>
+                </View>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>${Number(repair.cost ?? 0).toFixed(2)}</Text>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
+    );
+
+    // ── Documents card
+    const DocsCard = (
+      <View style={{ backgroundColor: Colors.card, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, padding: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name="document-outline" size={16} color={Colors.textSecondary} />
+            <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Documents</Text>
+          </View>
+          <TouchableOpacity onPress={handleUploadDocument}>
+            <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>+ Upload</Text>
+          </TouchableOpacity>
+        </View>
+        {docsForSelected.length === 0 ? (
+          <TouchableOpacity onPress={handleUploadDocument} style={{ alignItems: 'center', paddingVertical: 16, gap: 6, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed', borderRadius: 8 }}>
+            <Ionicons name="folder-open-outline" size={28} color={Colors.textMuted} />
+            <Text style={{ fontSize: 12, color: Colors.textMuted }}>Tap to upload a document</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            {docsForSelected.map(doc => {
+              const isPdf = (doc.filename ?? '').toLowerCase().endsWith('.pdf');
+              return (
+                <View key={doc.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: Colors.border }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 6, backgroundColor: isPdf ? Colors.dangerBg : Colors.accentBlueBg, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={isPdf ? 'document-text-outline' : 'image-outline'} size={16} color={isPdf ? Colors.danger : Colors.accentBlue} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: Colors.textPrimary }} numberOfLines={1}>{doc.filename ?? doc.type}</Text>
+                    {(doc as any).file_size && <Text style={{ fontSize: 10, color: Colors.textMuted }}>{Math.round((doc as any).file_size / 1024)} KB</Text>}
+                  </View>
+                  <TouchableOpacity onPress={() => handleDeleteMedia(doc.id, doc.filename ?? 'document')} style={{ padding: 4 }}>
+                    <Ionicons name="trash-outline" size={14} color={Colors.danger} />
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+            <TouchableOpacity onPress={handleUploadDocument} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 8, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, borderStyle: 'dashed' }}>
+              <Ionicons name="add" size={14} color={Colors.textMuted} />
+              <Text style={{ fontSize: 12, color: Colors.textMuted }}>Upload another</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    );
+
+    if (isWide) {
+      return (
+        <View style={{ backgroundColor: Colors.successBg, borderTopWidth: 2, borderTopColor: Colors.primary }}>
+          {ActionStrip}
+          {ScanBanner}
+          <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
+            <View style={{ flex: 1 }}>{InfoCard}</View>
+            <View style={{ flex: 1, gap: 12 }}>{RepairsCard}{PhotosCard}</View>
+            <View style={{ flex: 1 }}>{DocsCard}</View>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={{ backgroundColor: Colors.successBg, borderTopWidth: 2, borderTopColor: Colors.primary }}>
+        {ActionStrip}
+        {ScanBanner}
+        <View style={{ padding: 12, gap: 10 }}>
+          {InfoCard}
+          {PhotosCard}
+          {RepairsCard}
+          {DocsCard}
+        </View>
+        <TouchableOpacity onPress={collapse} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14, borderTopWidth: 1, borderTopColor: Colors.border }}>
+          <Ionicons name="chevron-up" size={14} color={Colors.textSecondary} />
+          <Text style={{ fontSize: 13, color: Colors.textSecondary, fontWeight: '600' }}>Minimize</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  // ══════════════════════════════════════════════════════════════════════════
   // ── DETAIL PANEL
   // ══════════════════════════════════════════════════════════════════════════
   const renderDetailPanel = () => {
@@ -750,7 +1478,7 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
         new Date((y as any).next_due_date ?? '').getTime()
       )[0];
 
-    const detailWidth = isWide ? (width * 0.95) - 280 : width;
+    const detailWidth = isWide ? width * 0.95 : width;
     const twoCol = detailWidth >= 640;
 
     // ─ Input helper for edit mode
@@ -765,7 +1493,7 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
           borderWidth: 1, borderColor: Colors.primary, borderRadius: 6,
           paddingHorizontal: 8, paddingVertical: 6,
           fontSize: 13, color: Colors.textPrimary,
-          backgroundColor: '#F0FDF4',
+          backgroundColor: Colors.noteGreenBg,
         }}
       />
     );
@@ -776,15 +1504,13 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
         contentContainerStyle={{ padding: 16 }}
         onStartShouldSetResponder={() => { setOpenSubMenu(null); return false; }}
       >
-        {/* Mobile back */}
-        {!isWide && (
-          <TouchableOpacity
-            onPress={() => { setShowDetail(false); setSelectedApplianceId(null); }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-            <Ionicons name="arrow-back" size={16} color={Colors.primary} />
-            <Text style={{ fontSize: 14, color: Colors.primary, fontWeight: '600' }}>Back</Text>
-          </TouchableOpacity>
-        )}
+        {/* Back to list */}
+        <TouchableOpacity
+          onPress={() => { setShowDetail(false); setSelectedApplianceId(null); }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+          <Ionicons name="arrow-back" size={16} color={Colors.primary} />
+          <Text style={{ fontSize: 14, color: Colors.primary, fontWeight: '600' }}>Back</Text>
+        </TouchableOpacity>
 
         {/* ─ Appliance header card ─ */}
         <View style={{
@@ -1091,87 +1817,8 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
             </View>
           </View>
 
-          {/* RIGHT: Reminders + Documents */}
+          {/* RIGHT: Documents */}
           <View style={{ flex: twoCol ? 5 : undefined, gap: 12 }}>
-
-            {/* ── Reminders / Tasks Card ── */}
-            <View style={{
-              backgroundColor: Colors.card, borderRadius: 10,
-              borderWidth: 1, borderColor: Colors.border, padding: 14,
-            }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="notifications-outline" size={16} color={Colors.textSecondary} />
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Reminders</Text>
-                </View>
-                <TouchableOpacity>
-                  <Text style={{ fontSize: 12, color: Colors.primary, fontWeight: '600' }}>+ Add reminder</Text>
-                </TouchableOpacity>
-              </View>
-
-              {tasksForSelected.length === 0 ? (
-                <View style={{ alignItems: 'center', paddingVertical: 14, gap: 6 }}>
-                  <Ionicons name="notifications-outline" size={28} color={Colors.textMuted} />
-                  <Text style={{ fontSize: 12, color: Colors.textMuted }}>No reminders set</Text>
-                </View>
-              ) : (
-                tasksForSelected.map(task => {
-                  const due = (task as any).next_due_date ?? task.nextDueDate;
-                  const isDone = task.status === 'done';
-                  const dc = taskDateColor(task);
-                  const tName = (task as any).task_name ?? task.taskName;
-                  return (
-                    <View key={task.id} style={{
-                      flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-                      paddingVertical: 9, borderTopWidth: 1, borderTopColor: Colors.border,
-                    }}>
-                      {/* Checkbox */}
-                      <TouchableOpacity
-                        onPress={() => updateApplianceTaskStatus(task.id, isDone ? 'pending' : 'done')}
-                        style={{ marginTop: 2 }}>
-                        <View style={{
-                          width: 18, height: 18, borderRadius: 4, borderWidth: 1.5,
-                          borderColor: isDone ? Colors.success : Colors.border,
-                          backgroundColor: isDone ? Colors.success : 'transparent',
-                          alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          {isDone && <Ionicons name="checkmark" size={11} color="white" />}
-                        </View>
-                      </TouchableOpacity>
-
-                      {/* Info */}
-                      <View style={{ flex: 1 }}>
-                        <Text style={{
-                          fontSize: 13, fontWeight: '600',
-                          color: isDone ? Colors.textMuted : Colors.textPrimary,
-                          textDecorationLine: isDone ? 'line-through' : 'none',
-                        }}>
-                          {tName}
-                        </Text>
-                        <Text style={{ fontSize: 11, color: Colors.textMuted, marginTop: 2 }}>
-                          Every {((task as any).frequency ?? 'yearly').replace(/_/g, ' ')}
-                        </Text>
-                      </View>
-
-                      {/* Date + delete */}
-                      <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                        {due && (
-                          <Text style={{ fontSize: 12, fontWeight: '700', color: dc }}>
-                            {fmtDate(due)}
-                          </Text>
-                        )}
-                        <Text style={{ fontSize: 10, color: Colors.textMuted }}>{daysText(due)}</Text>
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => handleDeleteTask(task.id, tName)}
-                        style={{ padding: 2, marginTop: 1 }}>
-                        <Ionicons name="trash-outline" size={14} color={Colors.danger} />
-                      </TouchableOpacity>
-                    </View>
-                  );
-                })
-              )}
-            </View>
 
             {/* ── Documents Card ── */}
             <View style={{
@@ -1443,61 +2090,82 @@ export default function ApplianceModal({ visible, categoryId, onClose }: Props) 
   // ══════════════════════════════════════════════════════════════════════════
   // ── MAIN RENDER
   // ══════════════════════════════════════════════════════════════════════════
+  const applianceContent = (
+    <>
+      {/* Header */}
+      <View style={{
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: 20, paddingVertical: 14,
+        borderBottomWidth: 1, borderBottomColor: Colors.border,
+        backgroundColor: Colors.headerBg,
+      }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name={(category?.icon ?? 'grid-outline') as any} size={20} color={category?.color ?? Colors.primary} />
+          <Text style={{ fontSize: 17, fontWeight: '700', color: Colors.textPrimary }}>
+            {category?.name ?? 'Items'}
+          </Text>
+          <Text style={{ fontSize: 12, color: Colors.textMuted }}>
+            {filteredAppliances.length} item{filteredAppliances.length !== 1 ? 's' : ''}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flexDirection: 'row', borderRadius: 7, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden' }}>
+            <TouchableOpacity
+              onPress={() => setViewMode('overview')}
+              style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: viewMode === 'overview' ? Colors.primary : Colors.card, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="grid-outline" size={13} color={viewMode === 'overview' ? 'white' : Colors.textSecondary} />
+              {isWide && <Text style={{ fontSize: 11, fontWeight: '700', color: viewMode === 'overview' ? 'white' : Colors.textSecondary }}>Overview</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setViewMode('tree')}
+              style={{ paddingHorizontal: 10, paddingVertical: 5, backgroundColor: viewMode === 'tree' ? Colors.primary : Colors.card, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name="list-outline" size={13} color={viewMode === 'tree' ? 'white' : Colors.textSecondary} />
+              {isWide && <Text style={{ fontSize: 11, fontWeight: '700', color: viewMode === 'tree' ? 'white' : Colors.textSecondary }}>Tree</Text>}
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity
+            onPress={handleClose}
+            style={{
+              width: 32, height: 32, borderRadius: 16,
+              borderWidth: 1, borderColor: Colors.border,
+              alignItems: 'center', justifyContent: 'center',
+            }}>
+            <Ionicons name="close" size={18} color={Colors.textSecondary} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Body */}
+      <View style={{ flex: 1, flexDirection: 'column' }}>
+        {showDetail
+          ? renderDetailPanel()
+          : viewMode === 'overview' ? renderOverviewPanel() : renderListPanel()}
+      </View>
+    </>
+  );
+
   return (
     <>
-      <Modal visible={visible} animationType="fade" transparent onRequestClose={handleClose}>
-        <View style={{
-          flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
-          justifyContent: 'center', alignItems: 'center', padding: 16,
-        }}>
+      {screenMode ? (
+        <View style={{ flex: 1, backgroundColor: Colors.card, overflow: 'hidden' }}>
+          {applianceContent}
+        </View>
+      ) : (
+        <Modal visible={visible} animationType="fade" transparent onRequestClose={handleClose}>
           <View style={{
-            width: '95%', maxWidth: 1100, height: height * 0.87,
-            backgroundColor: Colors.card, borderRadius: 16, overflow: 'hidden',
-            shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20, elevation: 10,
+            flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
+            justifyContent: 'center', alignItems: 'center', padding: 16,
           }}>
-            {/* Modal Header */}
             <View style={{
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-              paddingHorizontal: 20, paddingVertical: 14,
-              borderBottomWidth: 1, borderBottomColor: Colors.border,
-              backgroundColor: Colors.headerBg,
+              width: '95%', maxWidth: 1100, height: height * 0.87,
+              backgroundColor: Colors.card, borderRadius: 16, overflow: 'hidden',
+              shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20, elevation: 10,
             }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Ionicons name={(category?.icon ?? 'grid-outline') as any} size={20} color={category?.color ?? Colors.primary} />
-                <Text style={{ fontSize: 17, fontWeight: '700', color: Colors.textPrimary }}>
-                  {category?.name ?? 'Items'}
-                </Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                <Text style={{ fontSize: 13, color: Colors.textMuted, fontWeight: '500' }}>
-                  Home Maintenance {'>'} {category?.name ?? 'Items'}
-                </Text>
-                <TouchableOpacity
-                  onPress={handleClose}
-                  style={{
-                    width: 32, height: 32, borderRadius: 16,
-                    borderWidth: 1, borderColor: Colors.border,
-                    alignItems: 'center', justifyContent: 'center',
-                  }}>
-                  <Ionicons name="close" size={18} color={Colors.textSecondary} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Body */}
-            <View style={{ flex: 1, flexDirection: isWide ? 'row' : 'column' }}>
-              {!isWide ? (
-                showDetail ? renderDetailPanel() : renderListPanel()
-              ) : (
-                <>
-                  {renderListPanel()}
-                  {renderDetailPanel()}
-                </>
-              )}
+              {applianceContent}
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      )}
 
       {/* ── Add Subcategory Modal ── */}
       <Modal visible={showAddSub} animationType="fade" transparent onRequestClose={() => setShowAddSub(false)}>

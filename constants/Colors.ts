@@ -1,3 +1,46 @@
+export const SubcategoryColors: Record<string, string> = {
+  // Appliances
+  Refrigerator: '#3B82F6', Oven: '#EF4444', Microwave: '#8B5CF6',
+  Washer: '#06B6D4', Dryer: '#F97316', Dishwasher: '#10B981',
+  Cooktop: '#EF4444', Chimney: '#6B7280', 'Wine Cooler': '#7C3AED', 'Ice Maker': '#0EA5E9',
+  // HVAC
+  'Central Air Conditioner': '#0EA5E9', Furnace: '#F97316', 'Heat Pump': '#8B5CF6',
+  'Air Purifier': '#10B981', Thermostat: '#6366F1',
+  // Lawn / Garden
+  'Lawn Mower': '#16A34A', 'Lawn Trimmer': '#22C55E', 'Sprinkler System': '#0EA5E9',
+  'Garden Tools': '#A16207', 'Outdoor Furniture': '#78716C',
+  // Plumbing
+  'Water Heaters': '#EF4444', Faucets: '#0891B2', Toilets: '#0891B2',
+  Sinks: '#0891B2', 'Garbage Disposals': '#6B7280', 'Pipes & Drains': '#0891B2', 'Sump Pumps': '#0369A1',
+  // Electrical
+  'Electrical Panel': '#F59E0B', 'Outlets & Switches': '#D97706', Lighting: '#F59E0B',
+  'Circuit Breakers': '#EF4444', 'Ceiling Fans': '#0EA5E9', 'Smoke Detectors': '#EF4444', 'Surge Protectors': '#7C3AED',
+  // Security / Camera
+  Cameras: '#7C3AED', 'Doorbell Cameras': '#8B5CF6', 'Security System': '#7C3AED',
+  'Smart Locks': '#7C3AED', 'Motion Sensors': '#7C3AED', 'Keypad / Control Panel': '#6366F1', 'Window Sensors': '#7C3AED',
+  // Pool / Spa
+  'Pool Pump': '#0369A1', 'Pool Filter': '#0369A1', Heater: '#EF4444',
+  Chlorinator: '#16A34A', 'Pool Lights': '#F59E0B', Spa: '#7C3AED', 'Pool Cleaner': '#0369A1',
+  // Garage
+  'Garage Door Opener': '#F97316', 'Garage Door': '#F97316', 'Springs & Cables': '#6B7280',
+  'Sensors & Remotes': '#6B7280', 'Storage Systems': '#475569', Flooring: '#92400E',
+  // Interior / Exterior
+  Doors: '#B45309', Windows: '#0EA5E9', 'Walls & Ceilings': '#B45309',
+  Paint: '#7C3AED', 'Decks & Patios': '#16A34A', Fences: '#475569',
+  // Cleaning
+  'Vacuum Cleaners': '#0D9488', 'Carpet Cleaners': '#0D9488', 'Pressure Washers': '#0369A1',
+  'Air Purifiers': '#10B981', 'Robot Cleaners': '#6366F1', 'Brooms & Mops': '#6B7280', 'Other Cleaning Tools': '#6B7280',
+  // Miscellaneous
+  Ladders: '#6B7280', 'Toolbox / Tools': '#D97706', Generators: '#EF4444',
+  Workbenches: '#92400E', Shelving: '#475569', 'Safety Equipment': '#EF4444', 'Other Items': '#6B7280',
+  // Pest Control
+  Indoor: '#6366F1', Outdoor: '#16A34A', Structural: '#92400E',
+  // Periodic Inspection
+  'HVAC Filter Change': '#0284C7', 'Water Filter Replacement': '#0891B2', 'Dryer Vent Cleaning': '#F97316',
+  'Pest Control': '#DC2626', 'Lawn Maintenance': '#16A34A', 'HVAC Service': '#0284C7',
+  'Water Heater Flush': '#EF4444', 'Termite Inspection': '#92400E',
+};
+
 export const Colors = {
   primary: '#1A5C38',
   primaryLight: '#E8F5EE',
@@ -6,15 +49,28 @@ export const Colors = {
   accentPurple: '#8B5CF6',
   accentBlue: '#3B82F6',
   accentBlueBg: '#DBEAFE',
+  accentBlueBg2: '#EFF6FF',
+  accentBlue2: '#1D4ED8',
+  accentServiceBg: '#F0F9FF',
+  accentService: '#0369A1',
+  accentRepair: '#C2410C',
+  accentOrangeBg: '#FFF7ED',
+  accentPurpleBg: '#F5F3FF',
+  accentPurple2: '#6D28D9',
+  accentPurpleBg2: '#DDD6FE',
   danger: '#EF4444',
   dangerLight: '#FCA5A5',
   dangerBg: '#FEF2F2',
   warning: '#F59E0B',
   warningLight: '#FCD34D',
   warningBg: '#FFFBEB',
+  warningDark: '#92400E',
   success: '#10B981',
   successLight: '#6EE7B7',
   successBg: '#ECFDF5',
+  successGreenBg: '#DCFCE7',
+  successGreen: '#16A34A',
+  successGreenDark: '#14532D',
   background: '#F8F9FA',
   card: '#FFFFFF',
   border: '#E5E7EB',
@@ -23,8 +79,23 @@ export const Colors = {
   textMuted: '#9CA3AF',
   headerBg: '#FFFFFF',
   vendorCardBorder: '#A78BFA',
+  indigo: '#6366F1',
   white: '#FFFFFF',
   shadow: '#000000',
   overlay: 'rgba(0,0,0,0.45)',
   rowAlt: '#F9FAFB',
+  teal: '#0F766E',
+  noteGreenBg: '#F0FDF4',
+  accentBlueDark: '#1E3A8A',
+  accentBlueDark2: '#1E40AF',
+  accentBlueMedium: '#60A5FA',
+  accentBlueLight: '#93C5FD',
+  notePurple: '#7C3AED',
+  notePurpleDark: '#4C1D95',
+  notePink: '#EC4899',
+  notePinkBg: '#FDF2F8',
+  notePinkDark: '#9D174D',
+  noteCyan: '#0891B2',
+  noteCyanBg: '#ECFEFF',
+  noteCyanDark: '#164E63',
 };

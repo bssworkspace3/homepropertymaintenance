@@ -12,3 +12,4 @@ export { usePhotoStore } from './photoStore';
 export { useNotesStore } from './notesStore';
 export { useBillPhotosStore } from './billPhotosStore';
 export { useRepairPhotosStore } from './repairPhotosStore';
+export { useAssetStore } from './assetStore';

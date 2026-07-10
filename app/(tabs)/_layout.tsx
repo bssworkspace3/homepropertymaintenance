@@ -2,10 +2,11 @@ import { Tabs, usePathname, useRouter } from 'expo-router';
 import { View, Text, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Header, PropertySwitcherModal, SearchModal } from '../../components';
 import HomePhotosModal from '../../components/dashboard/HomePhotosModal';
-import { usePropertyStore } from '../../stores';
+import ReminderBellModal from '../../components/reminders/ReminderBellModal';
+import { usePropertyStore, useReminderStore } from '../../stores';
 
 const TABS = [
   { name: 'index', href: '/', title: 'HomeMaintenance', icon: 'home-outline' },
@@ -127,7 +128,21 @@ export default function TabsLayout() {
   const [showPropertySwitcher, setShowPropertySwitcher] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showPhotos, setShowPhotos] = useState(false);
-  const { properties, selectedPropertyId } = usePropertyStore();
+  const [showReminders, setShowReminders] = useState(false);
+  const { properties, selectedPropertyId, fetchProperties, loadSelectedFromStorage, selectProperty } = usePropertyStore();
+  const { reminders } = useReminderStore();
+
+  useEffect(() => {
+    async function init() {
+      await fetchProperties();
+      await loadSelectedFromStorage();
+    }
+    init();
+  }, []);
+
+  useEffect(() => {
+    if (properties.length > 0 && !selectedPropertyId) selectProperty(properties[0].id);
+  }, [properties]);
   const selectedProperty = properties.find(p => p.id === selectedPropertyId);
 
   return (
@@ -138,6 +153,8 @@ export default function TabsLayout() {
         onPropertySwitcherPress={() => setShowPropertySwitcher(true)}
         onSearchPress={() => setShowSearch(true)}
         onPhotosPress={() => setShowPhotos(true)}
+        onBellPress={() => setShowReminders(true)}
+        reminderCount={reminders.length}
       />
 
       {isWeb && <WebTabBar />}
@@ -165,6 +182,11 @@ export default function TabsLayout() {
         visible={showPhotos}
         onClose={() => setShowPhotos(false)}
         propertyId={selectedPropertyId}
+      />
+
+      <ReminderBellModal
+        visible={showReminders}
+        onClose={() => setShowReminders(false)}
       />
     </View>
   );

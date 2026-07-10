@@ -3,11 +3,10 @@ import {
   View, Text, TouchableOpacity, Modal,
   ScrollView, ActivityIndicator, Image
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants';
 import { usePropertyStore } from '../../stores';
-import AddPropertyModal from './AddPropertyModal';
-import EditPropertyModal from './EditPropertyModal';
 
 type Props = {
   visible: boolean;
@@ -31,6 +30,7 @@ const PROPERTY_TYPE_LABELS: Record<string, string> = {
 };
 
 export default function PropertySwitcherModal({ visible, onClose }: Props) {
+  const router = useRouter();
   const {
     properties,
     selectedPropertyId,
@@ -38,18 +38,13 @@ export default function PropertySwitcherModal({ visible, onClose }: Props) {
     loading,
   } = usePropertyStore();
 
-  const [showAddProperty, setShowAddProperty] = useState(false);
-  const [editPropertyId, setEditPropertyId] = useState<string | null>(null);
-  const [showEditProperty, setShowEditProperty] = useState(false);
-
   const handleSelect = async (id: string) => {
     await selectProperty(id);
     onClose();
   };
 
   return (
-    <>
-      <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
         <View style={{
           flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
           justifyContent: 'center', alignItems: 'center', padding: 16,
@@ -156,8 +151,8 @@ export default function PropertySwitcherModal({ visible, onClose }: Props) {
                         <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
                           <TouchableOpacity
                             onPress={() => {
-                              setEditPropertyId(property.id);
-                              setShowEditProperty(true);
+                              onClose();
+                              router.push(`/property/edit?id=${property.id}`);
                             }}
                             style={{
                               width: 32, height: 32, borderRadius: 8,
@@ -189,7 +184,7 @@ export default function PropertySwitcherModal({ visible, onClose }: Props) {
 
                   {/* Add New Property button */}
                   <TouchableOpacity
-                    onPress={() => setShowAddProperty(true)}
+                    onPress={() => { onClose(); router.push('/property/add'); }}
                     style={{
                       flexDirection: 'row', alignItems: 'center',
                       justifyContent: 'center', gap: 8,
@@ -210,28 +205,5 @@ export default function PropertySwitcherModal({ visible, onClose }: Props) {
           </View>
         </View>
       </Modal>
-
-      {/* Add Property Modal */}
-      <AddPropertyModal
-        visible={showAddProperty}
-        onClose={() => setShowAddProperty(false)}
-        onSaved={() => {
-          setShowAddProperty(false);
-        }}
-      />
-
-      <EditPropertyModal
-        visible={showEditProperty}
-        propertyId={editPropertyId}
-        onClose={() => {
-          setShowEditProperty(false);
-          setEditPropertyId(null);
-        }}
-        onDeleted={() => {
-          setShowEditProperty(false);
-          setEditPropertyId(null);
-        }}
-      />
-    </>
   );
 }
